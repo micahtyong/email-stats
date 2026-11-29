@@ -86,19 +86,21 @@ async function getEmailStats(user, emails) {
     fromMeToNonGmail: 0,
   };
   for (const email of emails) {
-    const sentToMe = email.to.includes(user.emailAddress);
-    const sentFromMe = email.from.includes(user.emailAddress);
+    const to = email.to || "";
+    const from = email.from || "";
+    const sentToMe = to.includes(user.emailAddress);
+    const sentFromMe = from.includes(user.emailAddress);
     const fromGmail =
-      email.from.includes("gmail.com") || (await isGmailHosted(email.from));
+      from.includes("gmail.com") || (from ? await isGmailHosted(from) : false);
     const toGmail =
-      email.to.includes("gmail.com") || (await isGmailHosted(email.to));
+      to.includes("gmail.com") || (to ? await isGmailHosted(to) : false);
     if (sentToMe && fromGmail) {
       stats.toMeFromGmail += 1;
     } else if (sentToMe && !fromGmail) {
       stats.toMeFromNonGmail += 1;
     } else if (sentFromMe && toGmail) {
       stats.fromMeToGmail += 1;
-    } else {
+    } else if (sentFromMe && !toGmail) {
       stats.fromMeToNonGmail += 1;
     }
   }
@@ -120,7 +122,7 @@ function isGmailHosted(emailAddress) {
   const verifier = new Verifier(process.env.AWS_EMAIL_VERIFICATION_KEY);
   return new Promise((resolve) => {
     verifier.verify(emailAddress, (err, data) => {
-      if (err) resolve(false);
+      if (err) return resolve(false);
       resolve(
         data &&
           data.mxRecords &&
@@ -258,4 +260,6 @@ async function parseEmail(auth, rawEmail) {
 }
 
 exports.handler = main;
-exports.handler();
+if (require.main === module) {
+  exports.handler();
+}
